@@ -1,5 +1,3 @@
-using FluentValidation;
-using FluentValidation.Results;
 using HotelBooking.Application.Common.Exceptions;
 using HotelBooking.Application.Common.Interfaces;
 using HotelBooking.Application.Common.Models;
@@ -60,35 +58,20 @@ public sealed class HotelService(
 
     private async Task ApplyAsync(Hotel hotel, IHotelFields fields, CancellationToken cancellationToken)
     {
-        var amenityIds = fields.AmenityIds.Distinct().ToList();
-        var amenities = await lookups.FindManyAsync<Amenity>(amenityIds, cancellationToken);
-
-        var failures = new List<ValidationFailure>();
-        if (await lookups.FindAsync<City>(fields.CityId, cancellationToken) is null)
-        {
-            failures.Add(new ValidationFailure(nameof(fields.CityId), "City does not exist"));
-        }
-        if (await lookups.FindAsync<HotelCategory>(fields.CategoryId, cancellationToken) is null)
-        {
-            failures.Add(new ValidationFailure(nameof(fields.CategoryId), "Hotel category does not exist"));
-        }
-        if (amenities.Count != amenityIds.Count)
-        {
-            var missing = string.Join(", ", amenityIds.Except(amenities.Select(a => a.Id)));
-            failures.Add(new ValidationFailure(nameof(fields.AmenityIds), $"Amenities do not exist: {missing}"));
-        }
-        if (failures.Count > 0)
-        {
-            throw new ValidationException(failures);
-        }
+        var references = new ReferenceChecker(lookups);
+        await references.RequireAsync<City>(fields.CityId, nameof(fields.CityId), "City", cancellationToken);
+        await references.RequireAsync<HotelCategory>(
+            fields.CategoryId, nameof(fields.CategoryId), "Hotel category", cancellationToken);
+        var amenities = await references.RequireManyAsync<Amenity>(
+            fields.AmenityIds, nameof(fields.AmenityIds), "Amenities", cancellationToken);
+        references.ThrowIfInvalid();
 
         hotel.Name = fields.Name.Trim();
         hotel.Description = fields.Description?.Trim();
         hotel.Address = fields.Address.Trim();
         hotel.CityId = fields.CityId;
         hotel.CategoryId = fields.CategoryId;
-        hotel.Amenities.RemoveAll(current => !amenityIds.Contains(current.Id));
-        hotel.Amenities.AddRange(amenities.Except(hotel.Amenities).ToList());
+        hotel.Amenities.ReplaceWith(amenities);
     }
 
     private async Task<Hotel> FindAsync(int id, CancellationToken cancellationToken) =>

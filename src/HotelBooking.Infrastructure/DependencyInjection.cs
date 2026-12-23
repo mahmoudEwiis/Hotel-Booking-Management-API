@@ -2,6 +2,7 @@ using HotelBooking.Application.Auth;
 using HotelBooking.Application.Common.Interfaces;
 using HotelBooking.Application.Hotels;
 using HotelBooking.Application.Lookups;
+using HotelBooking.Application.Rooms;
 using HotelBooking.Infrastructure.Identity;
 using HotelBooking.Infrastructure.Persistence;
 using HotelBooking.Infrastructure.Persistence.Repositories;
@@ -45,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<ILookupRepository, LookupRepository>();
         services.AddScoped<IHotelRepository, HotelRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<UserCreator>();
         services.AddScoped<IAuthService, AuthService>();
 

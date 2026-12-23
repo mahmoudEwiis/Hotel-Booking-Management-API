@@ -42,12 +42,18 @@ public sealed record UpdateHotelRequest(
     bool? IsActive)
     : IHotelFields;
 
-public sealed class HotelListRequest : PagedRequest
+public sealed class HotelListRequest : PagedRequest, IPriceRange
 {
     /// <summary>Part of the hotel name.</summary>
     public string? Name { get; init; }
     public int? CityId { get; init; }
     public int? CategoryId { get; init; }
+
+    /// <summary>Only hotels with a room at this price per night or more.</summary>
+    public decimal? MinPrice { get; init; }
+
+    /// <summary>Only hotels with a room at this price per night or less.</summary>
+    public decimal? MaxPrice { get; init; }
 
     /// <summary>Also return deleted hotels. Ignored unless the caller is an admin.</summary>
     public bool IncludeInactive { get; init; }
@@ -83,5 +89,9 @@ public sealed class HotelFieldsValidator : AbstractValidator<IHotelFields>
 
 public sealed class HotelListRequestValidator : PagedRequestValidator<HotelListRequest>
 {
-    public HotelListRequestValidator() => RuleFor(r => r.Name).MaximumLength(150);
+    public HotelListRequestValidator()
+    {
+        Include(new PriceRangeValidator());
+        RuleFor(r => r.Name).MaximumLength(150);
+    }
 }

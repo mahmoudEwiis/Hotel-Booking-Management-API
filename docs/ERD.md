@@ -144,7 +144,7 @@ erDiagram
 |---|---|
 | Users, Roles, UserRoles, RefreshTokens | Done (Phases 1 and 2) |
 | Hotels, HotelAmenities and all lookup tables | Done (Phase 3) |
-| Rooms, RoomAmenities | Planned (Phase 4) |
+| Rooms, RoomAmenities | Done (Phase 4) |
 | Bookings | Planned (Phase 5) |
 | Payments, Reviews | Planned (Phase 6) |
 

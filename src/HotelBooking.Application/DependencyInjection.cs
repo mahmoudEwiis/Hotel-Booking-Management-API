@@ -1,6 +1,7 @@
 using FluentValidation;
 using HotelBooking.Application.Hotels;
 using HotelBooking.Application.Lookups;
+using HotelBooking.Application.Rooms;
 using Mapster;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,7 @@ public static class DependencyInjection
 
         services.AddScoped<ILookupService, LookupService>();
         services.AddScoped<IHotelService, HotelService>();
+        services.AddScoped<IRoomService, RoomService>();
 
         return services;
     }

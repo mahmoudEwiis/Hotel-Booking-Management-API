@@ -26,6 +26,13 @@ public sealed class HotelRepository(ApplicationDbContext db) : IHotelRepository
         {
             query = query.Where(h => h.CategoryId == categoryId);
         }
+        if (request.MinPrice is not null || request.MaxPrice is not null)
+        {
+            // One room has to match both limits; a cheap room and an expensive one don't add up to a match.
+            query = query.Where(h => h.Rooms.Any(r => r.IsActive &&
+                (request.MinPrice == null || r.PricePerNight >= request.MinPrice) &&
+                (request.MaxPrice == null || r.PricePerNight <= request.MaxPrice)));
+        }
 
         return query
             .OrderBy(h => h.Name).ThenBy(h => h.Id)
@@ -38,6 +45,9 @@ public sealed class HotelRepository(ApplicationDbContext db) : IHotelRepository
             .Where(h => h.Id == id && (includeInactive || h.IsActive))
             .ProjectToType<HotelDetails>()
             .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<bool> ExistsAsync(int id, bool includeInactive, CancellationToken cancellationToken) =>
+        db.Hotels.AnyAsync(h => h.Id == id && (includeInactive || h.IsActive), cancellationToken);
 
     public Task<Hotel?> FindAsync(int id, CancellationToken cancellationToken) =>
         db.Hotels.Include(h => h.Amenities).SingleOrDefaultAsync(h => h.Id == id, cancellationToken);
