@@ -1,3 +1,4 @@
+using HotelBooking.Application.Common.Mappings;
 using HotelBooking.Application.Common.Models;
 using HotelBooking.Application.Hotels;
 using HotelBooking.Domain.Common;
@@ -13,7 +14,8 @@ public sealed class HotelRepository(ApplicationDbContext db) : IHotelRepository
         HotelListRequest request, bool includeInactive, CancellationToken cancellationToken)
     {
         var query = Filter(
-            db.Hotels.Where(h => includeInactive || h.IsActive), request.Name, request.CityId, request.CategoryId);
+            db.Hotels.Where(h => includeInactive || h.IsActive),
+            request.Name, request.CityId, request.CategoryId, request.MinRating);
 
         if (request.MinPrice is not null || request.MaxPrice is not null)
         {
@@ -49,13 +51,18 @@ public sealed class HotelRepository(ApplicationDbContext db) : IHotelRepository
             .Matching(request.Guests, request.MinPrice, request.MaxPrice)
             .AvailableFor(db, stay, now);
 
-        var hotels = Filter(db.Hotels.Where(h => h.IsActive), request.Name, request.CityId, request.CategoryId)
+        var hotels = Filter(
+                db.Hotels.Where(h => h.IsActive),
+                request.Name, request.CityId, request.CategoryId, request.MinRating)
             .Where(h => rooms.Any(r => r.HotelId == h.Id));
 
         var ordered = request.SortBy switch
         {
             HotelSort.Price => hotels
                 .OrderBy(h => rooms.Where(r => r.HotelId == h.Id).Min(r => r.PricePerNight))
+                .ThenBy(h => h.Id),
+            HotelSort.Rating => hotels
+                .OrderByDescending(MappingConfig.AverageRating)
                 .ThenBy(h => h.Id),
             _ => hotels.OrderBy(h => h.Name).ThenBy(h => h.Id)
         };
@@ -68,7 +75,9 @@ public sealed class HotelRepository(ApplicationDbContext db) : IHotelRepository
                 h.City.Name,
                 h.Category.Name,
                 rooms.Where(r => r.HotelId == h.Id).Min(r => r.PricePerNight),
-                rooms.Count(r => r.HotelId == h.Id)))
+                rooms.Count(r => r.HotelId == h.Id),
+                h.Reviews.Any() ? Math.Round(h.Reviews.Average(r => (decimal)r.Rating), 1) : null,
+                h.Reviews.Count))
             .ToPagedResultAsync(request, cancellationToken);
     }
 
@@ -88,7 +97,8 @@ public sealed class HotelRepository(ApplicationDbContext db) : IHotelRepository
 
     public void Add(Hotel hotel) => db.Hotels.Add(hotel);
 
-    private static IQueryable<Hotel> Filter(IQueryable<Hotel> query, string? name, int? cityId, int? categoryId)
+    private static IQueryable<Hotel> Filter(
+        IQueryable<Hotel> query, string? name, int? cityId, int? categoryId, decimal? minRating)
     {
         if (!string.IsNullOrWhiteSpace(name))
         {
@@ -102,6 +112,12 @@ public sealed class HotelRepository(ApplicationDbContext db) : IHotelRepository
         if (categoryId is not null)
         {
             query = query.Where(h => h.CategoryId == categoryId);
+        }
+        if (minRating is not null)
+        {
+            // Compares the rounded average, which is the one that clients see.
+            query = query.Where(h =>
+                h.Reviews.Any() && Math.Round(h.Reviews.Average(r => (decimal)r.Rating), 1) >= minRating);
         }
         return query;
     }

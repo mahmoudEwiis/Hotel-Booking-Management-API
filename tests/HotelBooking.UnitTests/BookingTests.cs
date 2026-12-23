@@ -9,6 +9,7 @@ public class BookingTests
     private static readonly DateOnly Today = new(2027, 1, 5);
     private static readonly DateTimeOffset Now = new(2027, 1, 5, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Expired = Now.AddMinutes(30);
+    private static readonly TimeSpan Hold = TimeSpan.FromMinutes(30);
     private static readonly StayPeriod Stay = new(new DateOnly(2027, 1, 10), new DateOnly(2027, 1, 13));
 
     private readonly Room _room = new() { Id = 7, RoomNumber = "101", Capacity = 2, PricePerNight = 100 };
@@ -60,9 +61,7 @@ public class BookingTests
     [Fact]
     public void Confirming_removes_the_expiry()
     {
-        var booking = NewBooking();
-
-        booking.Confirm(Now);
+        var booking = Confirmed();
 
         Assert.Equal(BookingStatus.Confirmed, booking.Status);
         Assert.Null(booking.ExpiresAt);
@@ -84,6 +83,7 @@ public class BookingTests
         var booking = NewBooking();
         Assert.Throws<InvalidStateException>(() => booking.Complete(Stay.CheckOut));
 
+        Pay(booking);
         booking.Confirm(Now);
         Assert.Throws<InvalidStateException>(() => booking.Complete(Stay.CheckOut.AddDays(-1)));
         booking.Complete(Stay.CheckOut);
@@ -94,8 +94,7 @@ public class BookingTests
     [Fact]
     public void Customer_can_cancel_until_the_day_before_check_in_and_admin_later()
     {
-        var booking = NewBooking();
-        booking.Confirm(Now);
+        var booking = Confirmed();
 
         Assert.Throws<InvalidStateException>(() => booking.Cancel(Stay.CheckIn, Now, byAdmin: false));
         booking.Cancel(Stay.CheckIn, Now, byAdmin: true);
@@ -108,8 +107,7 @@ public class BookingTests
     {
         var cancelled = NewBooking();
         cancelled.Cancel(Today, Now, byAdmin: false);
-        var completed = NewBooking();
-        completed.Confirm(Now);
+        var completed = Confirmed();
         completed.Complete(Stay.CheckOut);
 
         Assert.All([cancelled, completed], booking =>
@@ -124,8 +122,11 @@ public class BookingTests
     [Fact]
     public void Ongoing_stay_can_be_extended_but_not_moved_or_ended_in_the_past()
     {
+        // The cash payment failed, so no payment blocks the change.
         var booking = NewBooking();
+        var payment = booking.AddPayment(PaymentMethod.Cash, Now);
         booking.Confirm(Now);
+        booking.SettlePayment(payment.Id, paid: false, Now, Hold);
         var secondDay = Stay.CheckIn.AddDays(1);
 
         booking.ChangeStay(_room, Stay with { CheckOut = Stay.CheckOut.AddDays(2) }, 2, secondDay, Now);
@@ -138,11 +139,51 @@ public class BookingTests
     }
 
     [Fact]
+    public void Pending_payment_stops_the_expiry_and_a_failed_one_starts_a_new_hold()
+    {
+        var booking = NewBooking();
+
+        var payment = booking.AddPayment(PaymentMethod.Card, Now);
+        Assert.Null(booking.ExpiresAt);
+        Assert.Equal((300m, PaymentStatus.Pending), (payment.Amount, payment.Status));
+
+        booking.SettlePayment(payment.Id, paid: false, Expired, Hold);
+        Assert.Equal(Expired + Hold, booking.ExpiresAt);
+        Assert.Throws<InvalidStateException>(() => booking.SettlePayment(payment.Id, paid: true, Expired, Hold));
+    }
+
+    [Fact]
+    public void Cancelling_refunds_a_paid_payment_and_fails_a_pending_one()
+    {
+        var paid = Confirmed();
+        var waiting = NewBooking();
+        waiting.AddPayment(PaymentMethod.Card, Now);
+
+        paid.Cancel(Today, Now, byAdmin: false);
+        waiting.Cancel(Today, Now, byAdmin: false);
+
+        Assert.Equal(PaymentStatus.Refunded, paid.Payments.Single().Status);
+        Assert.Equal(PaymentStatus.Failed, waiting.Payments.Single().Status);
+    }
+
+    [Fact]
+    public void Cash_confirms_before_it_is_paid_but_does_not_complete()
+    {
+        var card = NewBooking();
+        card.AddPayment(PaymentMethod.Card, Now);
+        Assert.Throws<InvalidStateException>(() => card.Confirm(Now));
+
+        var cash = NewBooking();
+        cash.AddPayment(PaymentMethod.Cash, Now);
+        cash.Confirm(Now);
+        Assert.Throws<InvalidStateException>(() => cash.Complete(Stay.CheckOut));
+    }
+
+    [Fact]
     public void Only_confirmed_and_unexpired_pending_bookings_hold_the_room()
     {
         var pending = NewBooking();
-        var confirmed = NewBooking();
-        confirmed.Confirm(Now);
+        var confirmed = Confirmed();
         var cancelled = NewBooking();
         cancelled.Cancel(Today, Now, byAdmin: false);
 
@@ -155,5 +196,19 @@ public class BookingTests
     }
 
     private Booking NewBooking(StayPeriod? stay = null, int guests = 2) =>
-        Booking.Create(_room, userId: 1, stay ?? Stay, guests, Today, Now, TimeSpan.FromMinutes(30));
+        Booking.Create(_room, userId: 1, stay ?? Stay, guests, Today, Now, Hold);
+
+    private Booking Confirmed()
+    {
+        var booking = NewBooking();
+        Pay(booking);
+        booking.Confirm(Now);
+        return booking;
+    }
+
+    private static void Pay(Booking booking)
+    {
+        var payment = booking.AddPayment(PaymentMethod.Card, Now);
+        booking.SettlePayment(payment.Id, paid: true, Now, Hold);
+    }
 }

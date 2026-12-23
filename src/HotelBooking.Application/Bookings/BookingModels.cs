@@ -1,5 +1,6 @@
 using FluentValidation;
 using HotelBooking.Application.Common.Models;
+using HotelBooking.Application.Payments;
 using HotelBooking.Domain.Enums;
 
 namespace HotelBooking.Application.Bookings;
@@ -19,7 +20,8 @@ public sealed record BookingDto(
     BookingStatus Status,
     DateTimeOffset? ExpiresAt,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? CancelledAt)
+    DateTimeOffset? CancelledAt,
+    PaymentDto? LatestPayment)
 {
     public int Nights => CheckOut.DayNumber - CheckIn.DayNumber;
 }

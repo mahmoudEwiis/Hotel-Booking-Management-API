@@ -43,7 +43,7 @@ public sealed class BookingRepository(ApplicationDbContext db) : IBookingReposit
         db.Bookings.Where(b => b.Id == id).Select(b => (int?)b.RoomId).SingleOrDefaultAsync(cancellationToken);
 
     public Task<Booking?> FindAsync(int id, CancellationToken cancellationToken) =>
-        db.Bookings.SingleOrDefaultAsync(b => b.Id == id, cancellationToken);
+        db.Bookings.Include(b => b.Payments).SingleOrDefaultAsync(b => b.Id == id, cancellationToken);
 
     public Task<bool> HasOverlapAsync(
         int roomId, StayPeriod stay, DateTimeOffset now, int? exceptBookingId, CancellationToken cancellationToken) =>

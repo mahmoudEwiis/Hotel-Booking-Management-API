@@ -31,6 +31,7 @@ public sealed class BookingService(
     IHotelRepository hotels,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
+    BookingEditor editor,
     BusinessClock clock) : IBookingService
 {
     public Task<PagedResult<BookingDto>> ListAsync(BookingListRequest request, CancellationToken cancellationToken) =>
@@ -49,7 +50,9 @@ public sealed class BookingService(
     public async Task<BookingDto> GetAsync(int id, CancellationToken cancellationToken)
     {
         var booking = await bookings.GetDetailsAsync(id, cancellationToken);
-        return booking is not null && CanAccess(booking.UserId) ? booking : throw BookingNotFound();
+        return booking is not null && (currentUser.IsAdmin || booking.UserId == currentUser.Id)
+            ? booking
+            : throw BookingEditor.NotFound();
     }
 
     public async Task<BookingDto> CreateAsync(CreateBookingRequest request, CancellationToken cancellationToken)
@@ -110,21 +113,7 @@ public sealed class BookingService(
     private async Task<BookingDto> ChangeAsync(
         int id, Func<Booking, CancellationToken, Task> change, CancellationToken cancellationToken)
     {
-        await unitOfWork.ExecuteInTransactionAsync(async ct =>
-        {
-            // A booking never moves to another room, so its room id is safe to read before the lock.
-            var roomId = await bookings.GetRoomIdAsync(id, ct) ?? throw BookingNotFound();
-            await rooms.LockAsync(roomId, ct);
-
-            var booking = await bookings.FindAsync(id, ct);
-            if (booking is null || !CanAccess(booking.UserId))
-            {
-                throw BookingNotFound();
-            }
-
-            await change(booking, ct);
-            await unitOfWork.SaveChangesAsync(ct);
-        }, cancellationToken);
+        await editor.ChangeAsync(id, change, cancellationToken);
 
         return await GetAsync(id, cancellationToken);
     }
@@ -137,9 +126,4 @@ public sealed class BookingService(
             throw new ConflictException("Room is not available");
         }
     }
-
-    private bool CanAccess(int ownerId) => currentUser.IsAdmin || ownerId == currentUser.Id;
-
-    // Also used for other customers' bookings, so nobody can find out which booking ids exist.
-    private static NotFoundException BookingNotFound() => new("Booking not found");
 }

@@ -2,6 +2,7 @@ using HotelBooking.API;
 using HotelBooking.Application;
 using HotelBooking.Infrastructure;
 using HotelBooking.Infrastructure.Identity;
+using HotelBooking.Infrastructure.Persistence;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -41,5 +42,9 @@ app.MapControllers().RequireAuthorization();
 app.MapHealthChecks("/health");
 
 await app.Services.SeedAdminAsync();
+if (app.Environment.IsDevelopment())
+{
+    await app.Services.SeedDemoDataAsync();
+}
 
 app.Run();

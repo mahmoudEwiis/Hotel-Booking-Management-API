@@ -18,4 +18,5 @@ public class Hotel : BaseEntity
 
     public List<Amenity> Amenities { get; } = [];
     public List<Room> Rooms { get; } = [];
+    public List<Review> Reviews { get; } = [];
 }

@@ -6,6 +6,8 @@ namespace HotelBooking.Domain.Entities;
 
 public class Booking : BaseEntity
 {
+    private readonly List<Payment> _payments = [];
+
     private Booking()
     {
     }
@@ -31,6 +33,9 @@ public class Booking : BaseEntity
 
     /// <summary>When a pending booking stops holding the room. Null means it holds until its status changes.</summary>
     public DateTimeOffset? ExpiresAt { get; private set; }
+
+    public IReadOnlyCollection<Payment> Payments => _payments;
+    public Payment? ActivePayment => _payments.SingleOrDefault(payment => payment.IsActive);
 
     /// <summary>The bookings that keep others from booking the room for the same nights.</summary>
     public static Expression<Func<Booking, bool>> HoldsRoom(DateTimeOffset now) => booking =>
@@ -62,6 +67,10 @@ public class Booking : BaseEntity
             throw new InvalidStateException($"A {StatusName} booking can't be changed");
         }
         EnsureNotExpired(now);
+        if (ActivePayment is not null)
+        {
+            throw new InvalidStateException("A booking with an active payment can't be changed");
+        }
 
         // A guest who already checked in keeps the original date, for example to extend the stay.
         if (stay.CheckIn == CheckIn)
@@ -84,6 +93,10 @@ public class Booking : BaseEntity
     {
         EnsureStatus(BookingStatus.Pending, "confirmed");
         EnsureNotExpired(now);
+        if (ActivePayment is not ({ Status: PaymentStatus.Paid } or { Method: PaymentMethod.Cash }))
+        {
+            throw new InvalidStateException("The booking must be paid, or have a cash payment, to be confirmed");
+        }
         StatusId = (int)BookingStatus.Confirmed;
         ExpiresAt = null;
     }
@@ -94,6 +107,10 @@ public class Booking : BaseEntity
         if (today < CheckOut)
         {
             throw new InvalidStateException("A booking can't be completed before its check-out date");
+        }
+        if (ActivePayment is not { Status: PaymentStatus.Paid })
+        {
+            throw new InvalidStateException("The booking must be paid to be completed");
         }
         StatusId = (int)BookingStatus.Completed;
     }
@@ -111,6 +128,43 @@ public class Booking : BaseEntity
         StatusId = (int)BookingStatus.Cancelled;
         CancelledAt = now;
         ExpiresAt = null;
+        ActivePayment?.SetStatus(
+            ActivePayment.Status == PaymentStatus.Paid ? PaymentStatus.Refunded : PaymentStatus.Failed, now);
+    }
+
+    /// <summary>Records a payment for the full amount. The booking then holds the room until the payment is settled.</summary>
+    public Payment AddPayment(PaymentMethod method, DateTimeOffset now)
+    {
+        if (Status is not (BookingStatus.Pending or BookingStatus.Confirmed))
+        {
+            throw new InvalidStateException($"A {StatusName} booking can't be paid");
+        }
+        EnsureNotExpired(now);
+        if (ActivePayment is not null)
+        {
+            throw new InvalidStateException("The booking already has an active payment");
+        }
+
+        var payment = new Payment(TotalAmount, method, now);
+        _payments.Add(payment);
+        ExpiresAt = null;
+        return payment;
+    }
+
+    /// <summary>Marks a pending payment as paid or failed. After a failure the customer gets a new hold time to retry.</summary>
+    public void SettlePayment(int paymentId, bool paid, DateTimeOffset now, TimeSpan holdTime)
+    {
+        var payment = _payments.Single(p => p.Id == paymentId);
+        if (payment.Status != PaymentStatus.Pending)
+        {
+            throw new InvalidStateException($"A {payment.Status.ToString().ToLowerInvariant()} payment can't be changed");
+        }
+
+        payment.SetStatus(paid ? PaymentStatus.Paid : PaymentStatus.Failed, now);
+        if (!paid && Status == BookingStatus.Pending)
+        {
+            ExpiresAt = now + holdTime;
+        }
     }
 
     private string StatusName => Status.ToString().ToLowerInvariant();

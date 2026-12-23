@@ -14,6 +14,7 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             table.HasCheckConstraint("CK_Bookings_Dates", "[CheckOut] > [CheckIn]");
             table.HasCheckConstraint("CK_Bookings_NumberOfGuests", "[NumberOfGuests] > 0");
         });
+        builder.Ignore(b => b.ActivePayment);
         builder.Property(b => b.PricePerNight).HasPrecision(18, 2);
         builder.Property(b => b.TotalAmount).HasPrecision(18, 2);
 

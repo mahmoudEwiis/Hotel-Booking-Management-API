@@ -124,7 +124,7 @@ public class BookingTests(ApiFactory factory) : IAsyncLifetime
     public async Task Confirmed_booking_does_not_expire()
     {
         var booking = await _customer.BookOkAsync(_room.Id, CheckIn);
-        var confirmed = await (await _admin.PatchAsync($"{Url}/{booking.Id}/confirm")).ReadDataAsync<BookingDto>();
+        var confirmed = await _admin.ConfirmPaidAsync(_customer, booking.Id);
         Assert.Equal((BookingStatus.Confirmed, null), (confirmed.Status, confirmed.ExpiresAt));
 
         using (factory.Clock.MoveForward(TimeSpan.FromMinutes(31)))
@@ -141,7 +141,7 @@ public class BookingTests(ApiFactory factory) : IAsyncLifetime
 
         await (await _admin.PatchAsync($"{url}/complete"))
             .AssertErrorAsync(409, "A pending booking can't be completed");
-        await _admin.PatchAsync($"{url}/confirm");
+        await _admin.ConfirmPaidAsync(_customer, booking.Id);
         await (await _admin.PatchAsync($"{url}/complete"))
             .AssertErrorAsync(409, "A booking can't be completed before its check-out date");
         await _admin.PatchAsync($"{url}/cancel");
@@ -181,7 +181,7 @@ public class BookingTests(ApiFactory factory) : IAsyncLifetime
     {
         var first = await _customer.BookOkAsync(_room.Id, CheckIn);
         var second = await _customer.BookOkAsync(_room.Id, CheckIn.AddDays(10));
-        await _admin.PatchAsync($"{Url}/{first.Id}/confirm");
+        await _admin.ConfirmPaidAsync(_customer, first.Id);
 
         Assert.Equal([second.Id, first.Id], await IdsAsync($"hotelId={_room.HotelId}"));
         Assert.Equal([first.Id], await IdsAsync($"roomId={_room.Id}&status=Confirmed"));

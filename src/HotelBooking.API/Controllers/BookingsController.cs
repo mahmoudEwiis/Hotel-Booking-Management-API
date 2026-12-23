@@ -51,7 +51,7 @@ public class BookingsController(IBookingService bookingService) : ApiControllerB
     }
 
     /// <summary>Change a booking's dates or number of guests (admin).</summary>
-    /// <remarks>The price per night stays as it was when the room was booked.</remarks>
+    /// <remarks>The price per night stays as it was when the room was booked. Not possible with an active payment.</remarks>
     [Authorize(Roles = Roles.Admin)]
     [HttpPut("{id:int}")]
     [ProducesResponseType<ApiResponse<BookingDto>>(StatusCodes.Status200OK)]
@@ -65,6 +65,7 @@ public class BookingsController(IBookingService bookingService) : ApiControllerB
         Success(await bookingService.UpdateAsync(id, request, cancellationToken), "Booking updated successfully");
 
     /// <summary>Confirm a pending booking (admin).</summary>
+    /// <remarks>The booking needs a paid payment, or a cash payment that is collected at the hotel.</remarks>
     [Authorize(Roles = Roles.Admin)]
     [HttpPatch("{id:int}/confirm")]
     [ProducesResponseType<ApiResponse<BookingDto>>(StatusCodes.Status200OK)]
@@ -75,6 +76,7 @@ public class BookingsController(IBookingService bookingService) : ApiControllerB
         Success(await bookingService.ConfirmAsync(id, cancellationToken), "Booking confirmed successfully");
 
     /// <summary>Complete a confirmed booking on or after its check-out date (admin).</summary>
+    /// <remarks>The booking must be paid.</remarks>
     [Authorize(Roles = Roles.Admin)]
     [HttpPatch("{id:int}/complete")]
     [ProducesResponseType<ApiResponse<BookingDto>>(StatusCodes.Status200OK)]
@@ -85,7 +87,7 @@ public class BookingsController(IBookingService bookingService) : ApiControllerB
         Success(await bookingService.CompleteAsync(id, cancellationToken), "Booking completed successfully");
 
     /// <summary>Cancel a booking (its owner or an admin).</summary>
-    /// <remarks>Customers can cancel until the day before check-in.</remarks>
+    /// <remarks>Customers can cancel until the day before check-in. A paid booking is refunded.</remarks>
     [HttpPatch("{id:int}/cancel")]
     [ProducesResponseType<ApiResponse<BookingDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

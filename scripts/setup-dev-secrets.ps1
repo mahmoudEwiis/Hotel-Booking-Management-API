@@ -1,4 +1,5 @@
-# Creates the local development secrets: the JWT signing key and the first admin account.
+# Creates the local development secrets: the JWT signing key and the first admin account, and the
+# demo customer that has a completed stay.
 # Secrets that already exist are kept. Show them with:
 #   dotnet user-secrets list --project src/HotelBooking.API
 $ErrorActionPreference = 'Stop'
@@ -27,3 +28,5 @@ function Set-SecretIfMissing([string]$name, [string]$value) {
 Set-SecretIfMissing 'Jwt:Key' (New-RandomHex 48)
 Set-SecretIfMissing 'SeedAdmin:Email' 'admin@hotelbooking.local'
 Set-SecretIfMissing 'SeedAdmin:Password' ('Aa1!' + (New-RandomHex 8))
+Set-SecretIfMissing 'SeedDemo:Email' 'customer@hotelbooking.local'
+Set-SecretIfMissing 'SeedDemo:Password' ('Aa1!' + (New-RandomHex 8))

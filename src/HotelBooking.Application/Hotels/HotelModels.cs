@@ -4,7 +4,8 @@ using HotelBooking.Application.Lookups;
 
 namespace HotelBooking.Application.Hotels;
 
-public sealed record HotelSummary(int Id, string Name, string Address, string City, string Category, bool IsActive);
+public sealed record HotelSummary(int Id, string Name, string Address, string City, string Category, bool IsActive,
+    decimal? AverageRating, int ReviewCount);
 
 public sealed record HotelDetails(
     int Id,
@@ -14,7 +15,9 @@ public sealed record HotelDetails(
     LookupDto City,
     LookupDto Category,
     IReadOnlyList<LookupDto> Amenities,
-    bool IsActive);
+    bool IsActive,
+    decimal? AverageRating,
+    int ReviewCount);
 
 public interface IHotelFields
 {
@@ -55,6 +58,9 @@ public sealed class HotelListRequest : PagedRequest, IPriceRange
     /// <summary>Only hotels with a room at this price per night or less.</summary>
     public decimal? MaxPrice { get; init; }
 
+    /// <summary>Only hotels with this average rating or better, from 1 to 5.</summary>
+    public decimal? MinRating { get; init; }
+
     /// <summary>Also return deleted hotels. Ignored unless the caller is an admin.</summary>
     public bool IncludeInactive { get; init; }
 }
@@ -93,5 +99,6 @@ public sealed class HotelListRequestValidator : PagedRequestValidator<HotelListR
     {
         Include(new PriceRangeValidator());
         RuleFor(r => r.Name).MaximumLength(150);
+        RuleFor(r => r.MinRating).InclusiveBetween(1, 5);
     }
 }

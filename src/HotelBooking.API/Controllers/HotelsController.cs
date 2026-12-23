@@ -9,7 +9,7 @@ namespace HotelBooking.API.Controllers;
 [Authorize(Roles = Roles.Admin)]
 public class HotelsController(IHotelService hotelService) : ApiControllerBase
 {
-    /// <summary>List hotels, filtered by name, city, category and room price.</summary>
+    /// <summary>List hotels, filtered by name, city, category, room price and rating.</summary>
     [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType<ApiResponse<PagedResult<HotelSummary>>>(StatusCodes.Status200OK)]

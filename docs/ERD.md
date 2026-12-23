@@ -126,6 +126,7 @@ erDiagram
         int StatusId FK
         decimal Amount
         datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
     }
     REVIEWS {
         int Id PK
@@ -135,6 +136,7 @@ erDiagram
         int Rating "1 to 5"
         string Comment
         datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
     }
 ```
 
@@ -146,7 +148,7 @@ erDiagram
 | Hotels, HotelAmenities and all lookup tables | Done (Phase 3) |
 | Rooms, RoomAmenities | Done (Phase 4) |
 | Bookings | Done (Phase 5) |
-| Payments, Reviews | Planned (Phase 6) |
+| Payments, Reviews | Done (Phase 6) |
 
 ASP.NET Core Identity also creates `UserClaims`, `UserLogins`, `UserTokens` and `RoleClaims`, which this project
 does not use. `Users` and `Roles` have extra Identity columns that are not shown.

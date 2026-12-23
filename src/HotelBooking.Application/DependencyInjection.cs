@@ -2,6 +2,8 @@ using FluentValidation;
 using HotelBooking.Application.Bookings;
 using HotelBooking.Application.Hotels;
 using HotelBooking.Application.Lookups;
+using HotelBooking.Application.Payments;
+using HotelBooking.Application.Reviews;
 using HotelBooking.Application.Rooms;
 using Mapster;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +24,9 @@ public static class DependencyInjection
         services.AddScoped<IHotelService, HotelService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<BookingEditor>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IReviewService, ReviewService>();
         services.AddSingleton<BusinessClock>();
 
         return services;
