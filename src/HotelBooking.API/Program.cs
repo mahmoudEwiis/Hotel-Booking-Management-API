@@ -1,6 +1,7 @@
 using HotelBooking.API;
 using HotelBooking.Application;
 using HotelBooking.Infrastructure;
+using HotelBooking.Infrastructure.Identity;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,9 +33,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+// Endpoints need a signed-in user unless they opt out with [AllowAnonymous].
+app.MapControllers().RequireAuthorization();
 app.MapHealthChecks("/health");
+
+await app.Services.SeedAdminAsync();
 
 app.Run();

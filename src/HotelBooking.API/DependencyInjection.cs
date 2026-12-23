@@ -4,6 +4,7 @@ using FluentValidation.Results;
 using HotelBooking.API.Common;
 using HotelBooking.API.Middleware;
 using HotelBooking.API.Swagger;
+using HotelBooking.Application.Common.Interfaces;
 using HotelBooking.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -30,12 +31,18 @@ public static class DependencyInjection
             .ConfigureApiBehaviorOptions(options =>
                 options.InvalidModelStateResponseFactory = ThrowValidationException);
 
+        services.AddRouting(options => options.LowercaseUrls = true);
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddJwtAuthentication();
+
         services
             .AddApiVersioning(options =>
             {
                 options.DefaultApiVersion = new ApiVersion(1, 0);
                 options.AssumeDefaultVersionWhenUnspecified = true;
                 options.ReportApiVersions = true;
+                options.ApiVersionReader = new UrlSegmentApiVersionReader();
             })
             .AddMvc()
             .AddApiExplorer(options =>

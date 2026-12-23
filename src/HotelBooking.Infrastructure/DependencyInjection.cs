@@ -1,3 +1,4 @@
+using HotelBooking.Application.Auth;
 using HotelBooking.Infrastructure.Identity;
 using HotelBooking.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -18,11 +19,27 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
 
-        services.AddIdentityCore<ApplicationUser>(options => options.User.RequireUniqueEmail = true)
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                // The user name is the email, so let the email rules decide which characters are allowed.
+                options.User.AllowedUserNameCharacters = "";
+                options.Password.RequiredLength = 8;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+            })
             .AddRoles<IdentityRole<int>>()
             .AddEntityFrameworkStores<ApplicationDbContext>();
 
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<TokenGenerator>();
+        services.AddScoped<UserCreator>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }

@@ -1,3 +1,4 @@
+using HotelBooking.Application.Common;
 using HotelBooking.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,20 @@ internal sealed class IdentityConfiguration :
         builder.HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
     }
 
-    public void Configure(EntityTypeBuilder<IdentityRole<int>> builder) => builder.ToTable("Roles");
+    public void Configure(EntityTypeBuilder<IdentityRole<int>> builder)
+    {
+        builder.ToTable("Roles");
+        builder.HasData(Role(1, Roles.Admin), Role(2, Roles.Customer));
+
+        // The stamp is fixed because a random one would change the model on every build.
+        static IdentityRole<int> Role(int id, string name) => new(name)
+        {
+            Id = id,
+            NormalizedName = name.ToUpperInvariant(),
+            ConcurrencyStamp = name
+        };
+    }
+
     public void Configure(EntityTypeBuilder<IdentityUserRole<int>> builder) => builder.ToTable("UserRoles");
     public void Configure(EntityTypeBuilder<IdentityUserClaim<int>> builder) => builder.ToTable("UserClaims");
     public void Configure(EntityTypeBuilder<IdentityUserLogin<int>> builder) => builder.ToTable("UserLogins");

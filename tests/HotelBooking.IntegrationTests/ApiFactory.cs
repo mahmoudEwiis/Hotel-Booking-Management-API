@@ -1,4 +1,9 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using FluentValidation;
+using HotelBooking.Application.Auth;
+using HotelBooking.Application.Common.Models;
 using HotelBooking.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -17,16 +22,22 @@ public class ApiCollection : ICollectionFixture<ApiFactory>
 /// <summary>Runs the API against a real SQL Server database that is rebuilt from the migrations on every run.</summary>
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private const string DatabaseName = "HotelBooking_Tests";
+    public const string JwtKey = "integration-tests-signing-key-0123456789";
+    public const string AdminEmail = "admin@example.com";
+    public const string Password = "Passw0rd!";
+
     private const string ConnectionString =
-        $@"Server=.\SQLEXPRESS;Database={DatabaseName};Trusted_Connection=True;TrustServerCertificate=True";
+        @"Server=.\SQLEXPRESS;Database=HotelBooking_Tests;Trusted_Connection=True;TrustServerCertificate=True";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
+        builder.UseSetting("Jwt:Key", JwtKey);
+        builder.UseSetting("SeedAdmin:Email", AdminEmail);
+        builder.UseSetting("SeedAdmin:Password", Password);
         builder.ConfigureTestServices(services =>
-            {
+        {
             services.AddControllers().AddApplicationPart(typeof(ApiFactory).Assembly);
             services.AddScoped<IValidator<StayRequest>, StayRequestValidator>();
         });
@@ -34,18 +45,62 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        // Never drop the development database if the override above stops working.
-        if (db.Database.GetDbConnection().Database != DatabaseName)
-        {
-            throw new InvalidOperationException("Integration tests must run against the test database.");
-        }
-
+        // Runs before the API starts, because the API seeds the admin account on startup.
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(ConnectionString).Options;
+        await using var db = new ApplicationDbContext(options);
         await db.Database.EnsureDeletedAsync();
         await db.Database.MigrateAsync();
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
+
+    public async Task<T> WithDbAsync<T>(Func<ApplicationDbContext, Task<T>> action)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+    }
+
+    /// <summary>Registers a new customer and returns the email.</summary>
+    public async Task<string> RegisterCustomerAsync()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        var response = await CreateClient().PostAsJsonAsync(
+            "/api/v1/auth/register", new RegisterRequest("Test Customer", email, Password, null));
+        response.EnsureSuccessStatusCode();
+        return email;
+    }
+
+    public async Task<AuthTokens> LoginAsync(string email)
+    {
+        var response = await CreateClient().PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password));
+        response.EnsureSuccessStatusCode();
+        return await response.ReadDataAsync<AuthTokens>();
+    }
+
+    public HttpClient CreateClient(string accessToken)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return client;
+    }
+}
+
+public static class HttpResponseExtensions
+{
+    public static async Task<T> ReadDataAsync<T>(this HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<ApiResponse<T>>())!.Data;
+
+    /// <summary>Checks the status and the shared error format, and returns the body.</summary>
+    public static async Task<JsonElement> AssertErrorAsync(
+        this HttpResponseMessage response, int status, string message)
+    {
+        Assert.Equal(status, (int)response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(body.GetProperty("success").GetBoolean());
+        Assert.Equal(message, body.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Array, body.GetProperty("errors").ValueKind);
+        return body;
+    }
 }

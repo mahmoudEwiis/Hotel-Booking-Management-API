@@ -43,7 +43,7 @@ public class FoundationTests(ApiFactory factory)
     {
         var response = await _client.GetAsync($"/api/v1/probe/throw/{kind}");
 
-        await AssertErrorAsync(response, status, "known message");
+        await response.AssertErrorAsync(status, "known message");
     }
 
     [Fact]
@@ -51,14 +51,14 @@ public class FoundationTests(ApiFactory factory)
     {
         var response = await _client.GetAsync("/api/v1/probe/throw/unexpected");
 
-        await AssertErrorAsync(response, 500, "An unexpected error occurred");
+        await response.AssertErrorAsync(500, "An unexpected error occurred");
         Assert.DoesNotContain("secret detail", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
     public async Task Unknown_route_uses_the_error_format()
     {
-        await AssertErrorAsync(await _client.GetAsync("/api/v1/nothing-here"), 404, "Not Found");
+        await (await _client.GetAsync("/api/v1/nothing-here")).AssertErrorAsync(404, "Not Found");
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class FoundationTests(ApiFactory factory)
         var response = await _client.PostAsJsonAsync("/api/v1/probe/stay",
             new { checkIn = "2027-01-13", checkOut = "2027-01-10" });
 
-        var body = await AssertErrorAsync(response, 400, "Validation failed");
+        var body = await response.AssertErrorAsync(400, "Validation failed");
         var error = Assert.Single(body.GetProperty("errors").EnumerateArray());
         Assert.Equal("CheckOut", error.GetProperty("field").GetString());
         Assert.Equal("Check-out must be after check-in", error.GetProperty("message").GetString());
@@ -79,7 +79,7 @@ public class FoundationTests(ApiFactory factory)
         var response = await _client.PostAsync("/api/v1/probe/stay",
             new StringContent("""{"checkIn":"not a date"}""", Encoding.UTF8, "application/json"));
 
-        var body = await AssertErrorAsync(response, 400, "Validation failed");
+        var body = await response.AssertErrorAsync(400, "Validation failed");
         Assert.NotEmpty(body.GetProperty("errors").EnumerateArray());
         Assert.DoesNotContain("System.", body.GetRawText());
     }
@@ -89,7 +89,7 @@ public class FoundationTests(ApiFactory factory)
     {
         var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
 
-        Assert.True(document.GetProperty("paths").TryGetProperty("/api/v1/Probe/ok", out _));
+        Assert.True(document.GetProperty("paths").TryGetProperty("/api/v1/probe/ok", out _));
     }
 
     [Fact]
@@ -110,17 +110,5 @@ public class FoundationTests(ApiFactory factory)
             Email = "same@example.com",
             NormalizedEmail = "SAME@EXAMPLE.COM"
         };
-    }
-
-    private static async Task<JsonElement> AssertErrorAsync(HttpResponseMessage response, int status, string message)
-    {
-        Assert.Equal(status, (int)response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.False(body.GetProperty("success").GetBoolean());
-        Assert.Equal(message, body.GetProperty("message").GetString());
-        Assert.Equal(JsonValueKind.Array, body.GetProperty("errors").ValueKind);
-        return body;
     }
 }

@@ -1,11 +1,14 @@
 using FluentValidation;
 using HotelBooking.API.Controllers;
+using HotelBooking.Application.Common;
 using HotelBooking.Application.Common.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HotelBooking.IntegrationTests;
 
 /// <summary>Test-only endpoints that trigger each kind of response.</summary>
+[AllowAnonymous]
 public class ProbeController : ApiControllerBase
 {
     [HttpGet("ok")]
@@ -24,6 +27,17 @@ public class ProbeController : ApiControllerBase
 
     [HttpPost("stay")]
     public IActionResult PostStay(StayRequest request) => Success(request, "Valid");
+}
+
+public class ProtectedProbeController : ApiControllerBase
+{
+    // Has no attribute on purpose: endpoints must be protected by default.
+    [HttpGet("default")]
+    public IActionResult GetDefault() => Success("ok", "Allowed");
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("admin")]
+    public IActionResult GetAdmin() => Success("ok", "Allowed");
 }
 
 public record StayRequest(DateOnly CheckIn, DateOnly CheckOut);
