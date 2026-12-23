@@ -77,6 +77,12 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return await response.ReadDataAsync<AuthTokens>();
     }
 
+    public async Task<HttpClient> CreateAdminClientAsync() =>
+        CreateClient((await LoginAsync(AdminEmail)).AccessToken);
+
+    public async Task<HttpClient> CreateCustomerClientAsync() =>
+        CreateClient((await LoginAsync(await RegisterCustomerAsync())).AccessToken);
+
     public HttpClient CreateClient(string accessToken)
     {
         var client = CreateClient();

@@ -1,6 +1,10 @@
 using HotelBooking.Application.Auth;
+using HotelBooking.Application.Common.Interfaces;
+using HotelBooking.Application.Hotels;
+using HotelBooking.Application.Lookups;
 using HotelBooking.Infrastructure.Identity;
 using HotelBooking.Infrastructure.Persistence;
+using HotelBooking.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -38,6 +42,9 @@ public static class DependencyInjection
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<TokenGenerator>();
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<ILookupRepository, LookupRepository>();
+        services.AddScoped<IHotelRepository, HotelRepository>();
         services.AddScoped<UserCreator>();
         services.AddScoped<IAuthService, AuthService>();
 
