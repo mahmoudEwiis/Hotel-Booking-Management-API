@@ -139,7 +139,62 @@ tests/
   HotelBooking.IntegrationTests  The whole API against a real SQL Server
 ```
 
-The database diagram is in [docs/ERD.md](docs/ERD.md).
+## Database
+
+The core tables and how they relate:
+
+```mermaid
+erDiagram
+    USERS ||--o{ BOOKINGS : makes
+    USERS ||--o{ REVIEWS : writes
+    HOTELS ||--o{ ROOMS : has
+    HOTELS ||--o{ REVIEWS : receives
+    ROOMS ||--o{ BOOKINGS : "booked in"
+    BOOKINGS ||--o{ PAYMENTS : has
+    BOOKINGS ||--o| REVIEWS : verifies
+
+    USERS {
+        int Id PK
+        string FullName
+        string Email UK
+    }
+    HOTELS {
+        int Id PK
+        string Name
+        bool IsActive
+    }
+    ROOMS {
+        int Id PK
+        int HotelId FK
+        string RoomNumber
+        int Capacity
+        decimal PricePerNight
+    }
+    BOOKINGS {
+        int Id PK
+        int UserId FK
+        int RoomId FK
+        date CheckIn
+        date CheckOut
+        decimal TotalAmount
+        int StatusId FK
+    }
+    PAYMENTS {
+        int Id PK
+        int BookingId FK
+        decimal Amount
+        int StatusId FK
+    }
+    REVIEWS {
+        int Id PK
+        int UserId FK
+        int HotelId FK
+        int BookingId FK, UK
+        int Rating
+    }
+```
+
+The full diagram, with the lookup, role, token and amenity tables, is in [docs/ERD.md](docs/ERD.md).
 
 ## Tests
 
