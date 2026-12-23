@@ -1,6 +1,7 @@
 using FluentValidation;
 using HotelBooking.Application.Common.Models;
 using HotelBooking.Application.Lookups;
+using HotelBooking.Domain.Common;
 
 namespace HotelBooking.Application.Rooms;
 
@@ -53,8 +54,8 @@ public sealed record UpdateRoomRequest(
     IReadOnlyList<int> AmenityIds, bool? IsActive)
     : IRoomFields;
 
-/// <summary>Filters for the rooms of one hotel.</summary>
-public class RoomFilter : PagedRequest, IPriceRange
+/// <summary>What a room has to offer to match a search.</summary>
+public abstract class RoomCriteria : PagedRequest, IPriceRange
 {
     public int? RoomTypeId { get; init; }
 
@@ -62,7 +63,11 @@ public class RoomFilter : PagedRequest, IPriceRange
     public int? Guests { get; init; }
     public decimal? MinPrice { get; init; }
     public decimal? MaxPrice { get; init; }
+}
 
+/// <summary>Filters for the rooms of one hotel.</summary>
+public class RoomFilter : RoomCriteria
+{
     /// <summary>Also return deleted rooms. Ignored unless the caller is an admin.</summary>
     public bool IncludeInactive { get; init; }
 }
@@ -71,6 +76,21 @@ public sealed class RoomListRequest : RoomFilter
 {
     public int? HotelId { get; init; }
 }
+
+public sealed class RoomAvailabilityRequest : RoomCriteria
+{
+    /// <summary>First night, for example 2027-01-10.</summary>
+    public DateOnly? CheckIn { get; init; }
+
+    /// <summary>Day of departure. The room is free for another guest from this date.</summary>
+    public DateOnly? CheckOut { get; init; }
+    public int? HotelId { get; init; }
+    public int? CityId { get; init; }
+}
+
+/// <summary>Where and when to look for rooms.</summary>
+public sealed record RoomScope(
+    int? HotelId = null, int? CityId = null, StayPeriod? AvailableFor = null, bool IncludeInactive = false);
 
 public sealed class CreateRoomRequestValidator : AbstractValidator<CreateRoomRequest>
 {
@@ -100,16 +120,32 @@ public sealed class RoomFieldsValidator : AbstractValidator<IRoomFields>
     }
 }
 
-public sealed class RoomFilterValidator : PagedRequestValidator<RoomFilter>
+public sealed class RoomCriteriaValidator : PagedRequestValidator<RoomCriteria>
 {
-    public RoomFilterValidator()
+    public RoomCriteriaValidator()
     {
         Include(new PriceRangeValidator());
         RuleFor(r => r.Guests).GreaterThan(0);
     }
 }
 
+public sealed class RoomFilterValidator : AbstractValidator<RoomFilter>
+{
+    public RoomFilterValidator() => Include(new RoomCriteriaValidator());
+}
+
 public sealed class RoomListRequestValidator : AbstractValidator<RoomListRequest>
 {
-    public RoomListRequestValidator() => Include(new RoomFilterValidator());
+    public RoomListRequestValidator() => Include(new RoomCriteriaValidator());
+}
+
+public sealed class RoomAvailabilityRequestValidator : AbstractValidator<RoomAvailabilityRequest>
+{
+    public RoomAvailabilityRequestValidator()
+    {
+        Include(new RoomCriteriaValidator());
+        RuleFor(r => r.CheckIn).NotNull();
+        RuleFor(r => r.CheckOut).NotNull().GreaterThan(r => r.CheckIn)
+            .WithMessage("Check-out is required and must be after check-in");
+    }
 }

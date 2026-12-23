@@ -1,8 +1,10 @@
+using HotelBooking.Application.Bookings;
 using HotelBooking.Application.Common.Exceptions;
 using HotelBooking.Application.Common.Interfaces;
 using HotelBooking.Application.Common.Models;
 using HotelBooking.Application.Hotels;
 using HotelBooking.Application.Lookups;
+using HotelBooking.Domain.Common;
 using HotelBooking.Domain.Entities;
 
 namespace HotelBooking.Application.Rooms;
@@ -10,6 +12,8 @@ namespace HotelBooking.Application.Rooms;
 public interface IRoomService
 {
     Task<PagedResult<RoomSummary>> ListAsync(RoomListRequest request, CancellationToken cancellationToken);
+    Task<PagedResult<RoomSummary>> ListAvailableAsync(
+        RoomAvailabilityRequest request, CancellationToken cancellationToken);
     Task<PagedResult<RoomSummary>> ListForHotelAsync(
         int hotelId, RoomFilter filter, CancellationToken cancellationToken);
     Task<RoomDetails> GetAsync(int id, CancellationToken cancellationToken);
@@ -24,17 +28,33 @@ public sealed class RoomService(
     IRoomRepository rooms,
     IHotelRepository hotels,
     ILookupRepository lookups,
+    IBookingRepository bookings,
     IUnitOfWork unitOfWork,
-    ICurrentUser currentUser) : IRoomService
+    ICurrentUser currentUser,
+    BusinessClock clock) : IRoomService
 {
     public Task<PagedResult<RoomSummary>> ListAsync(RoomListRequest request, CancellationToken cancellationToken) =>
-        rooms.ListAsync(request, request.HotelId, ShowInactive(request), cancellationToken);
+        rooms.ListAsync(
+            request,
+            new RoomScope(HotelId: request.HotelId, IncludeInactive: ShowInactive(request)),
+            clock.Now,
+            cancellationToken);
+
+    public Task<PagedResult<RoomSummary>> ListAvailableAsync(
+        RoomAvailabilityRequest request, CancellationToken cancellationToken)
+    {
+        var stay = new StayPeriod(request.CheckIn!.Value, request.CheckOut!.Value);
+        stay.EnsureBookable(clock.Today);
+        return rooms.ListAsync(
+            request, new RoomScope(request.HotelId, request.CityId, stay), clock.Now, cancellationToken);
+    }
 
     public async Task<PagedResult<RoomSummary>> ListForHotelAsync(
         int hotelId, RoomFilter filter, CancellationToken cancellationToken)
     {
         await RequireHotelAsync(hotelId, cancellationToken);
-        return await rooms.ListAsync(filter, hotelId, ShowInactive(filter), cancellationToken);
+        var scope = new RoomScope(HotelId: hotelId, IncludeInactive: ShowInactive(filter));
+        return await rooms.ListAsync(filter, scope, clock.Now, cancellationToken);
     }
 
     public async Task<RoomDetails> GetAsync(int id, CancellationToken cancellationToken) =>
@@ -55,18 +75,35 @@ public sealed class RoomService(
     public async Task<RoomDetails> UpdateAsync(
         int id, UpdateRoomRequest request, CancellationToken cancellationToken)
     {
-        var room = await FindAsync(id, cancellationToken);
-        await ApplyAsync(room, request, cancellationToken);
-        room.IsActive = request.IsActive!.Value;
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await rooms.LockAsync(id, ct);
+            var room = await FindAsync(id, ct);
+            await ApplyAsync(room, request, ct);
+            await SetActiveAsync(room, request.IsActive!.Value, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+        }, cancellationToken);
+
         return await GetAsync(id, cancellationToken);
     }
 
-    public async Task DeleteAsync(int id, CancellationToken cancellationToken)
+    public Task DeleteAsync(int id, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await rooms.LockAsync(id, ct);
+            await SetActiveAsync(await FindAsync(id, ct), false, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+        }, cancellationToken);
+
+    /// <summary>Needs the room lock, so that no booking can slip in after the check.</summary>
+    private async Task SetActiveAsync(Room room, bool isActive, CancellationToken cancellationToken)
     {
-        var room = await FindAsync(id, cancellationToken);
-        room.IsActive = false;
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (room.IsActive && !isActive &&
+            await bookings.RoomHasUpcomingAsync(room.Id, clock.Today, clock.Now, cancellationToken))
+        {
+            throw new ConflictException("The room has current or upcoming bookings");
+        }
+        room.IsActive = isActive;
     }
 
     private async Task ApplyAsync(Room room, IRoomFields fields, CancellationToken cancellationToken)

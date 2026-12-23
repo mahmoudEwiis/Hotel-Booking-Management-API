@@ -29,6 +29,16 @@ public class RoomsController(IRoomService roomService) : ApiControllerBase
         int hotelId, [FromQuery] RoomFilter filter, CancellationToken cancellationToken) =>
         Success(await roomService.ListForHotelAsync(hotelId, filter, cancellationToken), "Rooms retrieved successfully");
 
+    /// <summary>List rooms that are free for the whole stay, cheapest first.</summary>
+    [AllowAnonymous]
+    [HttpGet("availability")]
+    [ProducesResponseType<ApiResponse<PagedResult<RoomSummary>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ListAvailable(
+        [FromQuery] RoomAvailabilityRequest request, CancellationToken cancellationToken) =>
+        Success(await roomService.ListAvailableAsync(request, cancellationToken), "Available rooms retrieved successfully");
+
     /// <summary>Get one room with its amenities.</summary>
     [AllowAnonymous]
     [HttpGet("{id:int}")]
@@ -62,10 +72,11 @@ public class RoomsController(IRoomService roomService) : ApiControllerBase
         Success(await roomService.UpdateAsync(id, request, cancellationToken), "Room updated successfully");
 
     /// <summary>Deactivate a room (admin).</summary>
-    /// <remarks>The room is hidden, not erased. Update it with isActive = true to bring it back.</remarks>
+    /// <remarks>The room is hidden, not erased. Not possible while it has current or upcoming bookings. Update it with isActive = true to bring it back.</remarks>
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         await roomService.DeleteAsync(id, cancellationToken);

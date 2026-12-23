@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Asp.Versioning;
 using FluentValidation;
 using FluentValidation.Results;
@@ -27,7 +28,11 @@ public static class DependencyInjection
                 options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
             })
             // Keep .NET type names out of the error returned for malformed JSON.
-            .AddJsonOptions(options => options.AllowInputFormatterExceptionMessages = false)
+            .AddJsonOptions(options =>
+            {
+                options.AllowInputFormatterExceptionMessages = false;
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            })
             .ConfigureApiBehaviorOptions(options =>
                 options.InvalidModelStateResponseFactory = ThrowValidationException);
 

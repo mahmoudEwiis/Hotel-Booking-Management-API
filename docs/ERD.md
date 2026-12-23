@@ -145,7 +145,7 @@ erDiagram
 | Users, Roles, UserRoles, RefreshTokens | Done (Phases 1 and 2) |
 | Hotels, HotelAmenities and all lookup tables | Done (Phase 3) |
 | Rooms, RoomAmenities | Done (Phase 4) |
-| Bookings | Planned (Phase 5) |
+| Bookings | Done (Phase 5) |
 | Payments, Reviews | Planned (Phase 6) |
 
 ASP.NET Core Identity also creates `UserClaims`, `UserLogins`, `UserTokens` and `RoleClaims`, which this project

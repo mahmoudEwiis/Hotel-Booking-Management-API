@@ -2,6 +2,7 @@ using FluentValidation;
 using HotelBooking.API.Controllers;
 using HotelBooking.Application.Common;
 using HotelBooking.Application.Common.Exceptions;
+using HotelBooking.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

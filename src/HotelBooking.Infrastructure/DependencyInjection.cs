@@ -1,4 +1,5 @@
 using HotelBooking.Application.Auth;
+using HotelBooking.Application.Bookings;
 using HotelBooking.Application.Common.Interfaces;
 using HotelBooking.Application.Hotels;
 using HotelBooking.Application.Lookups;
@@ -41,12 +42,20 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<BookingOptions>()
+            .Bind(configuration.GetSection(BookingOptions.SectionName))
+            .ValidateDataAnnotations()
+            .Validate(options => TimeZoneInfo.TryFindSystemTimeZoneById(options.TimeZone, out _),
+                "Booking:TimeZone is not a known time zone.")
+            .ValidateOnStart();
+
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<TokenGenerator>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<ILookupRepository, LookupRepository>();
         services.AddScoped<IHotelRepository, HotelRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<UserCreator>();
         services.AddScoped<IAuthService, AuthService>();
 

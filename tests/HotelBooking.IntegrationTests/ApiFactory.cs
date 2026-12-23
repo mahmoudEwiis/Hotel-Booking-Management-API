@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FluentValidation;
 using HotelBooking.Application.Auth;
 using HotelBooking.Application.Common.Models;
@@ -26,6 +27,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string AdminEmail = "admin@example.com";
     public const string Password = "Passw0rd!";
 
+    public TestClock Clock { get; } = new();
+
     private const string ConnectionString =
         @"Server=.\SQLEXPRESS;Database=HotelBooking_Tests;Trusted_Connection=True;TrustServerCertificate=True";
 
@@ -40,6 +43,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             services.AddControllers().AddApplicationPart(typeof(ApiFactory).Assembly);
             services.AddScoped<IValidator<StayRequest>, StayRequestValidator>();
+            services.AddSingleton<TimeProvider>(Clock);
         });
     }
 
@@ -93,8 +97,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
 public static class HttpResponseExtensions
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     public static async Task<T> ReadDataAsync<T>(this HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<ApiResponse<T>>())!.Data;
+        (await response.Content.ReadFromJsonAsync<ApiResponse<T>>(Json))!.Data;
 
     /// <summary>Checks the status and the shared error format, and returns the body.</summary>
     public static async Task<JsonElement> AssertErrorAsync(

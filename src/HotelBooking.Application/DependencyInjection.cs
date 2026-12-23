@@ -1,4 +1,5 @@
 using FluentValidation;
+using HotelBooking.Application.Bookings;
 using HotelBooking.Application.Hotels;
 using HotelBooking.Application.Lookups;
 using HotelBooking.Application.Rooms;
@@ -20,6 +21,8 @@ public static class DependencyInjection
         services.AddScoped<ILookupService, LookupService>();
         services.AddScoped<IHotelService, HotelService>();
         services.AddScoped<IRoomService, RoomService>();
+        services.AddScoped<IBookingService, BookingService>();
+        services.AddSingleton<BusinessClock>();
 
         return services;
     }

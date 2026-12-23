@@ -2,6 +2,7 @@ using FluentValidation;
 using HotelBooking.API.Common;
 using HotelBooking.Application.Common.Exceptions;
 using HotelBooking.Application.Common.Models;
+using HotelBooking.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -39,7 +40,7 @@ public sealed class GlobalExceptionHandler(
         UnauthorizedException => ApiProblemDetails.Create(StatusCodes.Status401Unauthorized, exception.Message),
         ForbiddenException => ApiProblemDetails.Create(StatusCodes.Status403Forbidden, exception.Message),
         NotFoundException => ApiProblemDetails.Create(StatusCodes.Status404NotFound, exception.Message),
-        ConflictException => ApiProblemDetails.Create(StatusCodes.Status409Conflict, exception.Message),
+        ConflictException or InvalidStateException => ApiProblemDetails.Create(StatusCodes.Status409Conflict, exception.Message),
         BusinessRuleException => ApiProblemDetails.Create(
             StatusCodes.Status422UnprocessableEntity, exception.Message),
         _ => ApiProblemDetails.Create(

@@ -17,6 +17,16 @@ public class HotelsController(IHotelService hotelService) : ApiControllerBase
     public async Task<IActionResult> List([FromQuery] HotelListRequest request, CancellationToken cancellationToken) =>
         Success(await hotelService.ListAsync(request, cancellationToken), "Hotels retrieved successfully");
 
+    /// <summary>Find hotels with a matching room, optionally one that is free for a whole stay.</summary>
+    [AllowAnonymous]
+    [HttpGet("search")]
+    [ProducesResponseType<ApiResponse<PagedResult<HotelSearchResult>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Search(
+        [FromQuery] HotelSearchRequest request, CancellationToken cancellationToken) =>
+        Success(await hotelService.SearchAsync(request, cancellationToken), "Hotels retrieved successfully");
+
     /// <summary>Get one hotel with its amenities.</summary>
     [AllowAnonymous]
     [HttpGet("{id:int}")]
@@ -47,10 +57,11 @@ public class HotelsController(IHotelService hotelService) : ApiControllerBase
         Success(await hotelService.UpdateAsync(id, request, cancellationToken), "Hotel updated successfully");
 
     /// <summary>Deactivate a hotel (admin).</summary>
-    /// <remarks>The hotel is hidden, not erased. Update it with isActive = true to bring it back.</remarks>
+    /// <remarks>The hotel is hidden, not erased. Not possible while it has current or upcoming bookings. Update it with isActive = true to bring it back.</remarks>
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         await hotelService.DeleteAsync(id, cancellationToken);
