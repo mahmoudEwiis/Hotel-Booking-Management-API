@@ -41,6 +41,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("SeedAdmin:Password", Password);
         // The developer's own user secrets must not add demo data to the tests.
         builder.UseSetting("SeedDemo:Email", "");
+        // All test clients share one address.
+        builder.UseSetting("RateLimiting:AuthRequestsPerMinute", "100000");
         builder.ConfigureTestServices(services =>
         {
             services.AddControllers().AddApplicationPart(typeof(ApiFactory).Assembly);

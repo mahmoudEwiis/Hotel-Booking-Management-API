@@ -1,5 +1,5 @@
-using System.Reflection;
 using Asp.Versioning.ApiExplorer;
+using HotelBooking.Application.Common.Models;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -33,7 +33,12 @@ public sealed class ConfigureSwaggerOptions(IApiVersionDescriptionProvider provi
             [new OpenApiSecuritySchemeReference("Bearer", document)] = []
         });
 
-        var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
-        options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, xmlFile));
+        options.SchemaFilter<RequestExamples>();
+
+        // The controllers are in this assembly; the requests and responses are in the application layer.
+        foreach (var assembly in new[] { typeof(ConfigureSwaggerOptions).Assembly, typeof(ApiResponse).Assembly })
+        {
+            options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, $"{assembly.GetName().Name}.xml"));
+        }
     }
 }

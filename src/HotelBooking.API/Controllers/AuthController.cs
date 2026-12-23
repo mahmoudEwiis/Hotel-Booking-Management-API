@@ -1,8 +1,10 @@
+using HotelBooking.API.Common;
 using HotelBooking.Application.Auth;
 using HotelBooking.Application.Common.Interfaces;
 using HotelBooking.Application.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HotelBooking.API.Controllers;
 
@@ -10,10 +12,12 @@ public class AuthController(IAuthService authService, ICurrentUser currentUser) 
 {
     /// <summary>Create a customer account.</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.Policy)]
     [HttpPost("register")]
     [ProducesResponseType<ApiResponse<UserProfile>>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
         var profile = await authService.RegisterAsync(request, cancellationToken);
@@ -22,10 +26,12 @@ public class AuthController(IAuthService authService, ICurrentUser currentUser) 
 
     /// <summary>Sign in and get an access token and a refresh token.</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.Policy)]
     [HttpPost("login")]
     [ProducesResponseType<ApiResponse<AuthTokens>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken) =>
         Success(await authService.LoginAsync(request, cancellationToken), "Logged in successfully");
 

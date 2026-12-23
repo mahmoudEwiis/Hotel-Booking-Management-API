@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddJwtAuthentication();
+        services.AddAuthRateLimiting();
 
         services
             .AddApiVersioning(options =>
